@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Home Hub</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   RESET & VARIABLES
+   ═══════════════════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d1a;--bg1:#131326;--bg2:#1a1a35;--bg3:#22224a;
+  --accent:#7c3aed;--accent2:#a78bfa;--accent3:#c4b5fd;
+  --green:#10b981;--green2:#34d399;--amber:#f59e0b;--red:#ef4444;--blue:#3b82f6;
+  --text:#e5e7eb;--muted:#9ca3af;--dim:#6b7280;
+  --radius:14px;--radius-sm:8px;
+}
+html,body{height:100%;width:100%;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:var(--accent);border-radius:4px}
+*{scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
+
+/* ═══════════════════════════════════════════════════════════════════
+   APP SHELL
+   ═══════════════════════════════════════════════════════════════════ */
+#app{display:flex;flex-direction:column;height:100vh;width:100vw}
+
+/* ── Top Bar ────────────────────────────────────────────────────── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 24px;background:var(--bg1);
+  border-bottom:1px solid rgba(124,58,237,.2);flex-shrink:0;z-index:20;
+}
+.topbar-left{display:flex;align-items:center;gap:14px}
+.topbar-right{display:flex;align-items:center;gap:16px}
+
+.claude-logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.15rem;letter-spacing:.02em}
+.claude-logo svg{flex-shrink:0}
+
+.status-pill{
+  display:flex;align-items:center;gap:7px;
+  padding:5px 14px;border-radius:20px;font-size:.75rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.06em;
+  background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.25);
+}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);transition:all .3s}
+.status-dot.standby{background:var(--dim);animation:pulse 2.4s ease-in-out infinite}
+.status-dot.listening{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.wake{background:var(--green2);animation:flash .35s ease-in-out 3}
+.status-dot.active{background:var(--accent);box-shadow:0 0 8px var(--accent2)}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+@keyframes flash{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(1.5)}}
+
+.clock{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.mode-badge{
+  display:flex;align-items:center;gap:5px;
+  padding:4px 10px;border-radius:12px;font-size:.68rem;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;transition:all .3s;
+}
+.mode-badge.native{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
+
+/* ── Nav Tabs ───────────────────────────────────────────────────── */
+.nav{
+  display:flex;gap:0;background:var(--bg1);flex-shrink:0;
+  border-bottom:1px solid rgba(124,58,237,.12);padding:0 24px;
+}
+.nav-tab{
+  padding:10px 20px;font-size:.82rem;font-weight:600;color:var(--dim);
+  background:none;border:none;border-bottom:2px solid transparent;
+  transition:color .2s,border-color .2s;letter-spacing:.02em;
+}
+.nav-tab:hover{color:var(--text)}
+.nav-tab.active{color:var(--accent2);border-bottom-color:var(--accent)}
+
+/* ── Panels ─────────────────────────────────────────────────────── */
+.panel{display:none;flex:1;overflow:hidden}
+.panel.visible{display:flex;flex-direction:column}
+
+/* ═══════════════════════════════════════════════════════════════════
+   HOME PANEL
+   ═══════════════════════════════════════════════════════════════════ */
+.home{padding:28px;overflow-y:auto;gap:24px}
+
+.hero{
+  display:flex;align-items:center;gap:28px;
+  padding:32px;background:linear-gradient(135deg,var(--bg2),var(--bg3));
+  border-radius:var(--radius);border:1px solid rgba(124,58,237,.15);
+}
+.hero-avatar{
+  width:110px;height:110px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle at 40% 40%,var(--accent),#4c1d95);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 40px rgba(124,58,237,.3);
+}
+.hero-text h1{font-size:1.6rem;font-weight:700;margin-bottom:6px}
+.hero-text p{color:var(--muted);font-size:.92rem;line-height:1.5;max-width:500px}
+
+.widget-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.widget{
+  padding:20px;background:var(--bg2);border-radius:var(--radius);
+  border:1px solid rgba(124,58,237,.1);transition:border-color .2s,transform .15s;
+}
+.widget:hover{border-color:rgba(124,58,237,.3);transform:translateY(-2px)}
+.widget-icon{font-size:1.6rem;margin-bottom:10px}
+.widget-title{font-size:.82rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent2);margin-bottom:6px}
+.widget-value{font-size:1.3rem;font-weight:300}
+.widget-sub{font-size:.75rem;color:var(--dim);margin-top:4px}
+
+.section-title{font-size:.88rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent2);margin-top:8px}
+
+.enabled-skills-row{display:flex;gap:12px;overflow-x:auto;padding:4px 0}
+.enabled-chip{
+  display:flex;align-items:center;gap:8px;
+  padding:10px 16px;background:var(--bg2);border-radius:var(--radius-sm);
+  border:1px solid rgba(124,58,237,.15);white-space:nowrap;flex-shrink:0;
+  font-size:.84rem;transition:border-color .2s;cursor:pointer;
+}
+.enabled-chip:hover{border-color:var(--accent)}
+.enabled-chip .chip-icon{font-size:1.1rem}
+.enabled-chip .chip-name{font-weight:600}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SKILL STORE PANEL
+   ═══════════════════════════════════════════════════════════════════ */
+.store{padding:24px;overflow-y:auto;gap:20px}
+.store-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.store-search{
+  padding:8px 16px;width:280px;border-radius:var(--radius-sm);
+  border:1px solid rgba(124,58,237,.25);background:var(--bg2);color:var(--text);
+  font-size:.88rem;outline:none;
+}
+.store-search:focus{border-color:var(--accent)}
+
+.category-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.cat-tab{
+  padding:6px 14px;border-radius:16px;font-size:.76rem;font-weight:600;
+  background:var(--bg2);color:var(--dim);border:1px solid transparent;
+  transition:all .2s;letter-spacing:.03em;
+}
+.cat-tab:hover,.cat-tab.active{background:rgba(124,58,237,.15);color:var(--accent2);border-color:var(--accent)}
+
+.skill-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.skill-card{
+  padding:20px;background:var(--bg2);border-radius:var(--radius);
+  border:1px solid rgba(124,58,237,.1);transition:all .2s;
+  display:flex;flex-direction:column;gap:10px;
+}
+.skill-card:hover{border-color:rgba(124,58,237,.3);transform:translateY(-2px)}
+.skill-card-top{display:flex;align-items:center;gap:12px}
+.skill-icon{
+  width:48px;height:48px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:1.5rem;
+  background:linear-gradient(135deg,var(--bg3),rgba(124,58,237,.2));flex-shrink:0;
+}
+.skill-name{font-weight:700;font-size:.95rem}
+.skill-cat{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.skill-desc{font-size:.82rem;color:var(--muted);line-height:1.5;flex:1}
+.skill-footer{display:flex;align-items:center;justify-content:space-between}
+.skill-voices{font-size:.72rem;color:var(--dim);font-style:italic}
+.skill-btn{
+  padding:6px 16px;border-radius:var(--radius-sm);font-size:.78rem;font-weight:700;
+  border:none;transition:all .2s;letter-spacing:.03em;
+}
+.skill-btn.enable{background:var(--accent);color:#fff}
+.skill-btn.enable:hover{background:#6d28d9}
+.skill-btn.enabled{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.3)}
+.skill-btn.enabled:hover{background:rgba(239,68,68,.12);color:var(--red);border-color:var(--red)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ACTIVE SKILL PANEL (when a skill is running)
+   ═══════════════════════════════════════════════════════════════════ */
+.skill-runner{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:20px;padding:40px;text-align:center;
+}
+.skill-runner-icon{font-size:3rem}
+.skill-runner-name{font-size:1.3rem;font-weight:700}
+.skill-runner-response{
+  max-width:500px;font-size:1rem;color:var(--muted);line-height:1.6;
+  background:var(--bg2);padding:24px;border-radius:var(--radius);
+  border-left:3px solid var(--accent);text-align:left;
+}
+.skill-runner .btn-back{
+  padding:8px 20px;background:var(--bg3);color:var(--text);border:none;
+  border-radius:var(--radius-sm);font-size:.85rem;font-weight:600;
+  margin-top:10px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CREATE SKILL PANEL
+   ═══════════════════════════════════════════════════════════════════ */
+.create{padding:28px;overflow-y:auto;gap:20px}
+.create-form{
+  max-width:560px;display:flex;flex-direction:column;gap:16px;
+}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-label{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent2)}
+.form-input,.form-textarea,.form-select{
+  padding:10px 14px;border-radius:var(--radius-sm);
+  border:1px solid rgba(124,58,237,.25);background:var(--bg2);color:var(--text);
+  font-size:.88rem;font-family:inherit;outline:none;
+}
+.form-input:focus,.form-textarea:focus,.form-select:focus{border-color:var(--accent)}
+.form-textarea{min-height:80px;resize:vertical}
+.form-hint{font-size:.72rem;color:var(--dim)}
+.form-btn{
+  padding:10px 24px;background:var(--accent);color:#fff;border:none;
+  border-radius:var(--radius-sm);font-size:.88rem;font-weight:700;
+  align-self:flex-start;transition:background .2s;
+}
+.form-btn:hover{background:#6d28d9}
+
+/* ═══════════════════════════════════════════════════════════════════
+   REFERENCES PANEL
+   ═══════════════════════════════════════════════════════════════════ */
+.refs{padding:28px;overflow-y:auto;gap:16px}
+.ref-section{margin-bottom:20px}
+.ref-section h3{font-size:.92rem;color:var(--accent2);margin-bottom:8px;font-weight:700}
+.ref-section h4{font-size:.82rem;color:var(--text);margin:10px 0 6px}
+.ref-section ul{margin:0 0 8px 18px;font-size:.82rem;color:var(--muted);line-height:1.6}
+.ref-section li{margin-bottom:4px}
+.ref-table{width:100%;border-collapse:collapse;font-size:.78rem;margin:8px 0 12px}
+.ref-table th{text-align:left;padding:6px 10px;color:var(--accent2);border-bottom:1px solid rgba(124,58,237,.2);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
+.ref-table td{padding:5px 10px;border-bottom:1px solid rgba(124,58,237,.08)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   HISTORY PANEL
+   ═══════════════════════════════════════════════════════════════════ */
+.history{padding:24px;overflow-y:auto;gap:16px}
+.history-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.history-clear{
+  padding:6px 16px;border-radius:var(--radius-sm);font-size:.78rem;font-weight:700;
+  border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.1);color:var(--red);cursor:pointer;
+  transition:all .2s;
+}
+.history-clear:hover{background:rgba(239,68,68,.2)}
+.history-count{font-size:.78rem;color:var(--dim)}
+.history-list{display:flex;flex-direction:column;gap:8px}
+.history-entry{
+  display:flex;gap:12px;padding:12px 16px;
+  background:var(--bg2);border-radius:var(--radius-sm);
+  border-left:3px solid var(--accent);font-size:.84rem;
+}
+.history-entry.h-wake{border-left-color:var(--green)}
+.history-entry.h-command{border-left-color:var(--blue)}
+.history-entry.h-response{border-left-color:var(--accent)}
+.history-entry.h-admin{border-left-color:var(--amber)}
+.history-entry.h-error{border-left-color:var(--red)}
+.history-ts{color:var(--dim);font-size:.72rem;white-space:nowrap;min-width:70px;font-variant-numeric:tabular-nums}
+.history-type{
+  font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  min-width:70px;white-space:nowrap;
+}
+.history-type.ht-wake{color:var(--green)}
+.history-type.ht-command{color:var(--blue)}
+.history-type.ht-response{color:var(--accent2)}
+.history-type.ht-admin{color:var(--amber)}
+.history-text{flex:1;color:var(--text);word-break:break-word}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CONFIRMATION BANNER — Human-in-the-loop for clipboard commands
+   ═══════════════════════════════════════════════════════════════════ */
+.confirm-banner{
+  display:none;position:fixed;top:0;left:0;right:0;z-index:300;
+  padding:16px 24px;
+  background:linear-gradient(135deg,#1a1040 0%,#1e1b4b 50%,#0d0d1a 100%);
+  border-bottom:2px solid var(--accent);
+  box-shadow:0 8px 40px rgba(124,58,237,.35),0 2px 12px rgba(0,0,0,.5);
+  animation:bannerSlide .3s ease-out;
+}
+.confirm-banner.visible{display:block}
+@keyframes bannerSlide{from{transform:translateY(-100%);opacity:0}to{transform:translateY(0);opacity:1}}
+
+.confirm-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.confirm-badge{
+  padding:3px 10px;border-radius:12px;font-size:.68rem;font-weight:700;
+  letter-spacing:.05em;text-transform:uppercase;
+  background:rgba(124,58,237,.2);color:var(--accent2);border:1px solid rgba(124,58,237,.3);
+}
+.confirm-label{font-size:.82rem;color:var(--muted);font-weight:600}
+
+.confirm-raw{
+  font-size:.78rem;color:var(--dim);margin-bottom:6px;
+  padding:6px 10px;background:rgba(0,0,0,.25);border-radius:var(--radius-sm);
+  border-left:3px solid var(--dim);
+}
+.confirm-raw strong{color:var(--muted)}
+
+.confirm-command{
+  font-size:1.05rem;font-weight:600;color:var(--text);
+  padding:10px 14px;margin-bottom:12px;
+  background:rgba(124,58,237,.08);border-radius:var(--radius-sm);
+  border-left:3px solid var(--accent);
+}
+
+.confirm-actions{display:flex;gap:10px;align-items:center}
+.confirm-btn{
+  padding:8px 22px;border-radius:var(--radius-sm);font-size:.84rem;font-weight:700;
+  border:none;cursor:pointer;transition:all .2s;letter-spacing:.03em;
+}
+.confirm-btn.confirm-yes{
+  background:var(--green);color:#fff;
+  box-shadow:0 0 12px rgba(16,185,129,.3);
+}
+.confirm-btn.confirm-yes:hover{background:#059669;box-shadow:0 0 20px rgba(16,185,129,.4)}
+.confirm-btn.confirm-no{
+  background:rgba(239,68,68,.15);color:var(--red);
+  border:1px solid rgba(239,68,68,.3);
+}
+.confirm-btn.confirm-no:hover{background:rgba(239,68,68,.25)}
+.confirm-btn.confirm-edit{
+  background:rgba(124,58,237,.15);color:var(--accent2);
+  border:1px solid rgba(124,58,237,.3);
+}
+.confirm-btn.confirm-edit:hover{background:rgba(124,58,237,.25)}
+.confirm-edit-input{
+  flex:1;padding:8px 14px;border-radius:var(--radius-sm);
+  border:1px solid rgba(124,58,237,.3);background:var(--bg2);color:var(--text);
+  font-size:.88rem;font-family:inherit;outline:none;display:none;
+}
+.confirm-edit-input:focus{border-color:var(--accent)}
+.confirm-edit-input.visible{display:block}
+.confirm-countdown{
+  font-size:.72rem;color:var(--dim);margin-left:auto;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MODE BADGE — Wispr variant
+   ═══════════════════════════════════════════════════════════════════ */
+.mode-badge.wispr{background:rgba(59,130,246,.12);color:var(--blue);border:1px solid rgba(59,130,246,.25)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TRANSCRIPT BAR (bottom)
+   ═══════════════════════════════════════════════════════════════════ */
+.transcript-bar{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 24px;background:var(--bg1);
+  border-top:1px solid rgba(124,58,237,.12);flex-shrink:0;
+  font-size:.82rem;min-height:44px;
+}
+.transcript-bar .mic-icon{font-size:1.1rem}
+.transcript-bar .live-text{flex:1;color:var(--muted);font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.transcript-bar .heard-text{flex:1;color:var(--text)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FLOATING VOICE ORB — 200x200 always-on-top talk widget
+   ═══════════════════════════════════════════════════════════════════ */
+.voice-orb{
+  position:fixed;bottom:28px;right:28px;z-index:200;
+  width:200px;height:200px;
+  border-radius:50%;
+  background:radial-gradient(circle at 45% 40%,#1e1b4b,#0d0d1a 72%);
+  border:2px solid rgba(124,58,237,.3);
+  box-shadow:0 0 40px rgba(124,58,237,.15),0 8px 32px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;transition:border-color .3s,box-shadow .3s;
+  overflow:hidden;
+}
+.voice-orb:hover{border-color:rgba(124,58,237,.6);box-shadow:0 0 60px rgba(124,58,237,.25),0 8px 32px rgba(0,0,0,.5)}
+
+.orb-rings{position:absolute;inset:0;pointer-events:none}
+.orb-ring{
+  position:absolute;border-radius:50%;border:1.5px solid var(--accent);opacity:0;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+}
+.orb-ring:nth-child(1){width:70%;height:70%;animation:orbPulse 3s ease-out infinite}
+.orb-ring:nth-child(2){width:85%;height:85%;animation:orbPulse 3s ease-out .8s infinite}
+.orb-ring:nth-child(3){width:100%;height:100%;animation:orbPulse 3s ease-out 1.6s infinite}
+@keyframes orbPulse{0%{opacity:.35;transform:translate(-50%,-50%) scale(.85)}50%{opacity:.12}100%{opacity:0;transform:translate(-50%,-50%) scale(1.05)}}
+
+.voice-orb.orb-wake .orb-ring{border-color:var(--green);animation-duration:1s}
+.voice-orb.orb-wake{border-color:rgba(16,185,129,.5);box-shadow:0 0 50px rgba(16,185,129,.3),0 8px 32px rgba(0,0,0,.5)}
+
+.voice-orb.orb-speaking .orb-ring{border-color:var(--amber);animation-duration:1.4s}
+.voice-orb.orb-speaking{border-color:rgba(245,158,11,.4)}
+
+.orb-avatar{
+  width:72px;height:72px;border-radius:50%;
+  background:radial-gradient(circle at 40% 38%,var(--accent),#4c1d95);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 20px rgba(124,58,237,.4);position:relative;z-index:2;
+  transition:transform .2s;
+}
+.voice-orb:hover .orb-avatar{transform:scale(1.05)}
+
+.orb-text{
+  position:absolute;bottom:14px;left:12px;right:12px;
+  text-align:center;font-size:.65rem;line-height:1.3;
+  color:var(--muted);z-index:2;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+}
+.orb-text.orb-heard{color:var(--text);font-style:normal}
+.orb-text.orb-response{color:var(--accent3);font-style:normal;font-weight:600}
+
+.orb-status{
+  position:absolute;top:12px;left:12px;right:12px;
+  text-align:center;font-size:.58rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.08em;z-index:2;
+  color:var(--dim);
+}
+.voice-orb.orb-wake .orb-status{color:var(--green)}
+.voice-orb.orb-speaking .orb-status{color:var(--amber)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SYSTEM FLOW PANEL — interactive flowchart with nested thumbnails
+   ═══════════════════════════════════════════════════════════════════ */
+.flow{padding:0;overflow:auto;position:relative;align-items:center}
+.flow-canvas{
+  position:relative;width:1080px;min-height:1920px;margin:28px auto;padding:20px 0;
+}
+.flow-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.flow-svg line,.flow-svg path{stroke:var(--accent);stroke-width:2;fill:none;opacity:.45}
+.flow-svg polygon{fill:var(--accent);opacity:.6}
+
+.fn{
+  position:absolute;padding:14px 18px;border-radius:var(--radius);
+  background:var(--bg2);border:1.5px solid rgba(124,58,237,.2);
+  z-index:2;transition:border-color .2s,box-shadow .2s;
+  max-width:240px;text-align:center;font-size:.78rem;line-height:1.45;
+}
+.fn:hover{border-color:var(--accent);box-shadow:0 0 20px rgba(124,58,237,.15)}
+.fn-title{font-weight:700;font-size:.82rem;margin-bottom:4px;color:var(--accent2)}
+.fn-body{color:var(--muted)}
+
+.fn-pill{border-radius:28px;background:var(--accent);border-color:var(--accent);color:#fff}
+.fn-pill .fn-title,.fn-pill .fn-body{color:#fff}
+.fn-diamond{
+  transform:rotate(0deg);border-radius:var(--radius-sm);
+  background:var(--bg3);border-color:rgba(124,58,237,.35);
+}
+.fn-green{background:rgba(16,185,129,.12);border-color:var(--green)}
+.fn-green .fn-title{color:var(--green2)}
+.fn-amber{background:rgba(245,158,11,.1);border-color:var(--amber)}
+.fn-amber .fn-title{color:var(--amber)}
+.fn-dim{background:var(--bg1);border-color:rgba(107,114,128,.3)}
+.fn-dim .fn-title{color:var(--dim)}
+.fn-invoke{background:rgba(16,185,129,.06);border-color:var(--green)}
+.fn-invoke .fn-title{color:var(--green2)}
+
+.fn-group{
+  border:1.5px dashed rgba(124,58,237,.25);border-radius:var(--radius);
+  background:rgba(19,19,38,.6);padding:16px;
+}
+.fn-group-title{
+  font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--accent2);margin-bottom:10px;
+}
+
+.fn-thumbs{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center;
+}
+.fn-thumb{
+  width:40px;height:40px;border-radius:8px;
+  background:var(--bg3);border:1px solid rgba(124,58,237,.15);
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;
+  cursor:pointer;transition:all .15s;position:relative;
+}
+.fn-thumb:hover{border-color:var(--accent);transform:scale(1.15);z-index:5}
+.fn-thumb:hover::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  padding:3px 8px;background:var(--bg1);color:var(--text);border-radius:4px;
+  font-size:.68rem;white-space:nowrap;border:1px solid rgba(124,58,237,.3);pointer-events:none;
+}
+.fn-thumb.enabled-thumb{border-color:var(--green);box-shadow:0 0 6px rgba(16,185,129,.25)}
+
+.flow-label{
+  position:absolute;z-index:3;
+  font-size:.65rem;color:var(--dim);background:var(--bg);padding:1px 6px;border-radius:4px;
+  white-space:nowrap;pointer-events:none;
+}
+
+.fn-live{animation:fn-pulse 2s ease-in-out infinite}
+@keyframes fn-pulse{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,0)}50%{box-shadow:0 0 16px 4px rgba(124,58,237,.2)}}
+</style>
+</head>
+<body>
+
+<!-- ── App ─────────────────────────────────────────────────────── -->
+<div id="app">
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="claude-logo">
+        <svg width="32" height="32" viewBox="0 0 100 100" fill="none">
+          <circle cx="50" cy="50" r="46" stroke="#7c3aed" stroke-width="4"/>
+          <circle cx="50" cy="50" r="30" fill="#7c3aed" opacity=".18"/>
+          <path d="M38 38c0-6.6 5.4-12 12-12s12 5.4 12 12v12c0 6.6-5.4 12-12 12s-12-5.4-12-12V38z" fill="#7c3aed" opacity=".7"/>
+          <path d="M30 50v4c0 11 9 20 20 20s20-9 20-20v-4" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="50" y1="74" x2="50" y2="82" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="42" y1="82" x2="58" y2="82" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <span>Claude</span>
+        <span style="font-weight:300;font-size:.85rem;color:var(--dim)">Home Hub</span>
+      </div>
+      <div class="status-pill">
+        <span class="status-dot standby" id="status-dot"></span>
+        <span id="status-text">STANDBY</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="mode-badge wispr" id="mode-badge" title="Wispr Flow — Clipboard Monitor">
+        <span id="mode-icon">&#128203;</span>
+        <span id="mode-text">WISPR</span>
+      </span>
+      <span class="clock" id="clock"></span>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <nav class="nav" id="nav">
+    <button class="nav-tab active" data-panel="home">Home</button>
+    <button class="nav-tab" data-panel="store">Skill Store</button>
+    <button class="nav-tab" data-panel="create">Create Skill</button>
+    <button class="nav-tab" data-panel="flow">System Flow</button>
+    <button class="nav-tab" data-panel="refs">References</button>
+    <button class="nav-tab" data-panel="history">History</button>
+  </nav>
+
+  <!-- ════════ HOME PANEL ════════ -->
+  <div class="panel visible home" id="panel-home">
+    <div class="hero">
+      <div class="hero-avatar">
+        <svg width="60" height="60" viewBox="0 0 100 100" fill="none">
+          <path d="M38 35c0-6.6 5.4-12 12-12s12 5.4 12 12v14c0 6.6-5.4 12-12 12s-12-5.4-12-12V35z" fill="#fff" opacity=".85"/>
+          <path d="M28 48v4c0 12.2 9.8 22 22 22s22-9.8 22-22v-4" stroke="#e5e7eb" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="50" y1="74" x2="50" y2="84" stroke="#e5e7eb" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="40" y1="84" x2="60" y2="84" stroke="#e5e7eb" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="hero-text">
+        <h1>Hello, Missy</h1>
+        <p>I'm <strong>Claude</strong>, your voice-activated home hub. Say <em>"Claude"</em> followed by a command, or say <em>"Claude, enable [skill name]"</em> to install new capabilities on the fly.</p>
+      </div>
+    </div>
+
+    <div class="section-title">Dashboard</div>
+    <div class="widget-grid" id="widget-grid">
+      <div class="widget">
+        <div class="widget-icon">&#128336;</div>
+        <div class="widget-title">Time</div>
+        <div class="widget-value" id="w-time">--:--</div>
+        <div class="widget-sub" id="w-date">---</div>
+      </div>
+      <div class="widget">
+        <div class="widget-icon">&#127777;&#65039;</div>
+        <div class="widget-title">Weather</div>
+        <div class="widget-value">18&deg;C</div>
+        <div class="widget-sub">Partly cloudy</div>
+      </div>
+      <div class="widget">
+        <div class="widget-icon">&#9989;</div>
+        <div class="widget-title">Skills Active</div>
+        <div class="widget-value" id="w-skills">0</div>
+        <div class="widget-sub">of <span id="w-total">0</span> available</div>
+      </div>
+      <div class="widget">
+        <div class="widget-icon">&#127908;</div>
+        <div class="widget-title">Voice Commands</div>
+        <div class="widget-value" id="w-commands">0</div>
+        <div class="widget-sub">this session</div>
+      </div>
+    </div>
+
+    <div class="section-title">Enabled Skills</div>
+    <div class="enabled-skills-row" id="enabled-row">
+      <div style="color:var(--dim);font-size:.84rem;padding:10px">No skills enabled yet. Say "Claude, enable [skill]" or visit the Skill Store.</div>
+    </div>
+  </div>
+
+  <!-- ════════ SKILL STORE PANEL ════════ -->
+  <div class="panel store" id="panel-store">
+    <div class="store-header">
+      <div class="section-title" style="margin:0">Skill Store</div>
+      <input class="store-search" id="store-search" placeholder="Search skills..." autocomplete="off">
+    </div>
+    <div class="category-tabs" id="cat-tabs"></div>
+    <div class="skill-grid" id="skill-grid"></div>
+  </div>
+
+  <!-- ════════ CREATE SKILL PANEL ════════ -->
+  <div class="panel create" id="panel-create">
+    <div class="section-title">Create a New Skill</div>
+    <p style="color:var(--muted);font-size:.88rem;margin-bottom:8px">Define a custom skill by voice or form. Say <em>"Claude, create a skill called [name]"</em> or fill in below.</p>
+    <div class="create-form" id="create-form">
+      <div class="form-group">
+        <label class="form-label">Skill Name</label>
+        <input class="form-input" id="cs-name" placeholder="e.g. Morning Routine">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Icon (emoji)</label>
+        <input class="form-input" id="cs-icon" placeholder="e.g. &#9728;&#65039;" maxlength="4">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select class="form-select" id="cs-cat">
+          <option value="Productivity">Productivity</option>
+          <option value="Smart Home">Smart Home</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Information">Information</option>
+          <option value="Utility">Utility</option>
+          <option value="Custom">Custom</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" id="cs-desc" placeholder="What does this skill do?"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Trigger Phrases</label>
+        <textarea class="form-textarea" id="cs-triggers" placeholder="One per line, e.g.:\nstart my morning routine\nrun morning checklist"></textarea>
+        <span class="form-hint">These are the voice commands that activate this skill.</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Response</label>
+        <textarea class="form-textarea" id="cs-response" placeholder="What should Claude say when this skill is triggered?"></textarea>
+      </div>
+      <button class="form-btn" id="cs-submit">Install Skill</button>
+    </div>
+  </div>
+
+  <!-- ════════ SYSTEM FLOW PANEL ════════ -->
+  <div class="panel flow" id="panel-flow">
+    <div class="flow-canvas" id="flow-canvas">
+      <svg class="flow-svg" id="flow-svg"></svg>
+
+      <!-- Row -1: WISPR FLOW + CLIPBOARD MONITOR -->
+      <div class="fn fn-green" id="fn-listener" style="left:420px;top:20px;width:240px">
+        <div class="fn-title">Wispr Flow + Clipboard</div>
+        <div class="fn-body">Wispr STT &bull; Clipboard poll 400ms &bull; Regex wake match</div>
+        <div style="margin-top:4px;font-size:.68rem;color:var(--green)">Local &bull; No API Keys &bull; Always-on</div>
+      </div>
+
+      <!-- Row 0: START -->
+      <div class="fn fn-pill" id="fn-start" style="left:420px;top:150px;width:240px">
+        <div class="fn-title">Claude Home Hub</div>
+        <div class="fn-body">Electron Renderer</div>
+        <div style="margin-top:6px">
+          <svg width="36" height="36" viewBox="0 0 100 100" fill="none">
+            <circle cx="50" cy="50" r="40" stroke="#fff" stroke-width="3" opacity=".6"/>
+            <path d="M40 38c0-5.5 4.5-10 10-10s10 4.5 10 10v12c0 5.5-4.5 10-10 10s-10-4.5-10-12V38z" fill="#fff" opacity=".8"/>
+            <path d="M32 50v3c0 10 8 18 18 18s18-8 18-18v-3" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Row 2: STANDBY -->
+      <div class="fn fn-live" id="fn-standby" style="left:400px;top:280px;width:280px">
+        <div class="fn-title" style="font-size:.9rem">STANDBY</div>
+        <div class="fn-body">Clipboard monitor polling &bull; Regex wake detection &bull; Always-on</div>
+      </div>
+
+      <!-- Row 3: WAKE -->
+      <div class="fn fn-green" id="fn-wake" style="left:400px;top:420px;width:280px">
+        <div class="fn-title" style="font-size:.9rem">WAKE DETECTED</div>
+        <div class="fn-body">Green flash &bull; C-E-G chime &bull; Confirmation banner &bull; Human-in-the-loop</div>
+        <div style="margin-top:6px;font-size:1.2rem">&#128203; &#9989;</div>
+      </div>
+
+      <!-- Row 4: Branch — 5 paths from WAKE -->
+      <div class="fn" id="fn-greet" style="left:60px;top:560px;width:180px">
+        <div class="fn-title">Greet</div>
+        <div class="fn-body">1st: Full introduction<br>Next: "I'm here, Missy"</div>
+      </div>
+
+      <div class="fn" id="fn-enable" style="left:260px;top:560px;width:190px">
+        <div class="fn-title" style="color:var(--accent2)">Enable Skill</div>
+        <div class="fn-body">Find in registry &bull; Add to set &bull; Play install chime</div>
+        <div class="fn-thumbs" id="ft-enable"></div>
+      </div>
+
+      <div class="fn fn-amber" id="fn-create" style="left:470px;top:560px;width:170px">
+        <div class="fn-title">Create Skill</div>
+        <div class="fn-body">Open builder form &bull; Pre-fill name by voice</div>
+      </div>
+
+      <div class="fn fn-dim" id="fn-disable" style="left:660px;top:560px;width:170px">
+        <div class="fn-title">Disable Skill</div>
+        <div class="fn-body">Remove from enabled &bull; Confirm via TTS</div>
+      </div>
+
+      <div class="fn" id="fn-open" style="left:850px;top:560px;width:170px">
+        <div class="fn-title" style="color:var(--accent2)">Open Skill</div>
+        <div class="fn-body">Auto-enable if needed &bull; Invoke immediately</div>
+      </div>
+
+      <!-- Row 5: MATCH -->
+      <div class="fn fn-diamond" id="fn-match" style="left:420px;top:730px;width:240px">
+        <div class="fn-title">Match Triggers?</div>
+        <div class="fn-body">Check enabled skills' trigger phrases against spoken command</div>
+      </div>
+
+      <!-- Row 6: AUTO / INVOKE / FALLBACK -->
+      <div class="fn fn-diamond" id="fn-auto" style="left:160px;top:880px;width:200px">
+        <div class="fn-title">Match ANY Skill?</div>
+        <div class="fn-body">Search entire registry (implicit enable like Alexa)</div>
+      </div>
+
+      <div class="fn fn-invoke" id="fn-invoke" style="left:420px;top:880px;width:240px">
+        <div class="fn-title" style="font-size:.88rem">INVOKE SKILL</div>
+        <div class="fn-body">Run handler &bull; TTS response &bull; Update command count</div>
+        <div class="fn-thumbs" id="ft-invoke"></div>
+      </div>
+
+      <div class="fn fn-dim" id="fn-fallback" style="left:50px;top:1030px;width:200px">
+        <div class="fn-title">Fallback</div>
+        <div class="fn-body">Suggest Skill Store or Create Skill voice command</div>
+      </div>
+
+      <div class="fn" id="fn-autoenable" style="left:160px;top:1030px;width:190px">
+        <div class="fn-title" style="color:var(--accent2)">Auto-Enable</div>
+        <div class="fn-body">Enable + invoke in one step (mirrors Alexa's "open" pattern)</div>
+      </div>
+
+      <!-- SUBGRAPH: Skill Store -->
+      <div class="fn-group" id="fn-store-group" style="position:absolute;left:640px;top:730px;width:380px">
+        <div class="fn-group-title">Skill Store &mdash; Registry</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div style="flex:1;min-width:140px">
+            <div style="font-size:.72rem;color:var(--muted);margin-bottom:6px;font-weight:600">Categories</div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px" id="ft-cats"></div>
+          </div>
+          <div style="flex:2;min-width:180px">
+            <div style="font-size:.72rem;color:var(--muted);margin-bottom:6px;font-weight:600">All Skills</div>
+            <div class="fn-thumbs" id="ft-store"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBGRAPH: Skill Lifecycle -->
+      <div class="fn-group" id="fn-lifecycle" style="position:absolute;left:640px;top:940px;width:380px">
+        <div class="fn-group-title">Skill Lifecycle &mdash; Mirrors Alexa</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.72rem">
+          <span style="background:var(--bg3);padding:4px 10px;border-radius:12px;color:var(--accent3)">1. Discover</span>
+          <span style="color:var(--dim)">&rarr;</span>
+          <span style="background:var(--bg3);padding:4px 10px;border-radius:12px;color:var(--accent3)">2. Enable</span>
+          <span style="color:var(--dim)">&rarr;</span>
+          <span style="background:var(--bg3);padding:4px 10px;border-radius:12px;color:var(--accent3)">3. Invoke</span>
+          <span style="color:var(--dim)">&rarr;</span>
+          <span style="background:var(--bg3);padding:4px 10px;border-radius:12px;color:var(--green)">4. Use</span>
+          <span style="color:var(--dim)">&rarr;</span>
+          <span style="background:var(--bg3);padding:4px 10px;border-radius:12px;color:var(--dim)">5. Disable</span>
+        </div>
+      </div>
+
+      <!-- Return arrows label -->
+      <div class="fn" id="fn-return" style="left:420px;top:1060px;width:240px;border-style:dashed;opacity:.7">
+        <div class="fn-body" style="font-size:.74rem">All paths return to <strong>STANDBY</strong> &mdash; always listening</div>
+      </div>
+
+    </div><!-- /flow-canvas -->
+  </div>
+
+  <!-- ════════ REFERENCES PANEL ════════ -->
+  <div class="panel refs" id="panel-refs">
+    <div class="section-title">Research References &amp; Case Studies</div>
+    <p style="color:var(--muted);font-size:.84rem;margin-bottom:16px">All sources below are public and verifiable. Click any link to check in your browser.</p>
+
+    <div class="ref-section">
+      <h3>1. Alexa Skills Architecture &mdash; How It Works</h3>
+      <ul>
+        <li><strong>Invocation model:</strong> Each skill has an invocation name, intents, slots, and sample utterances. The NLU maps speech to intents and extracts slot values.</li>
+        <li><strong>Skill types:</strong> Custom, Smart Home, Flash Briefing, Video, Music, Baby Activity. Custom is most flexible; Smart Home uses a pre-defined API with no invocation name needed.</li>
+        <li><strong>Call flow:</strong> Wake word &rarr; audio to cloud &rarr; ASR (speech-to-text) &rarr; NLU (intent + slots) &rarr; skill routing &rarr; Lambda/endpoint &rarr; JSON response (SSML + cards) &rarr; TTS &rarr; audio playback.</li>
+        <li><strong>Dialog management:</strong> Alexa natively supports multi-turn conversations with auto-elicitation of missing required slots and confirmation prompts.</li>
+      </ul>
+      <p><strong>Sources:</strong></p>
+      <ul style="list-style:none;margin-left:0">
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/create-intents-utterances-and-slots.html" target="_blank">Amazon Developer &mdash; Create Intents, Utterances, and Slots</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/choose-the-invocation-name-for-a-custom-skill.html" target="_blank">Amazon Developer &mdash; Choose the Invocation Name</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/ask-overviews/understanding-the-different-types-of-skills.html" target="_blank">Amazon Developer &mdash; Understanding Different Types of Skills</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/request-and-response-json-reference.html" target="_blank">Amazon Developer &mdash; Request and Response JSON Reference</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/dialog-interface-reference.html" target="_blank">Amazon Developer &mdash; Dialog Interface Reference</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-section">
+      <h3>2. Skill Discovery &amp; Installation Flow</h3>
+      <ul>
+        <li><strong>Voice enable:</strong> "Alexa, enable [skill name]" adds it immediately.</li>
+        <li><strong>Implicit enable:</strong> "Alexa, open [skill]" auto-enables and launches in one step &mdash; this is the key UX pattern that lowers friction.</li>
+        <li><strong>App store:</strong> Browseable in the Alexa mobile app and on amazon.com.</li>
+        <li><strong>Name-free interaction:</strong> Alexa can route requests to skills the user hasn't named, if the skill registers via CanFulfillIntentRequest.</li>
+        <li><strong>Account linking:</strong> OAuth 2.0 flow for skills needing third-party auth. Access token is stored and included in every request.</li>
+      </ul>
+      <p><strong>Sources:</strong></p>
+      <ul style="list-style:none;margin-left:0">
+        <li><a href="https://www.amazon.com/alexa-skills/b?ie=UTF8&node=13727921011" target="_blank">Amazon.com &mdash; Alexa Skills Store</a></li>
+        <li><a href="https://blueprints.amazon.com/" target="_blank">Amazon &mdash; Alexa Skill Blueprints</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/custom-skills/understand-name-free-interaction-for-custom-skills.html" target="_blank">Amazon Developer &mdash; Name-Free Interaction</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/account-linking/understand-account-linking.html" target="_blank">Amazon Developer &mdash; Account Linking</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-section">
+      <h3>3. Case Studies &mdash; Popular Alexa Skills</h3>
+      <h4>Smart Home</h4>
+      <ul>
+        <li><strong>Philips Hue:</strong> Uses Smart Home Skill API &mdash; no invocation name. "Alexa, dim the kitchen lights to 30%." Device discovery via Discover directive.</li>
+        <li><strong>Ring:</strong> "Alexa, show me the front door camera" (Echo Show). Deep integration since Amazon owns Ring.</li>
+        <li><strong>Samsung SmartThings:</strong> Hub-based integration, Alexa discovers and controls SmartThings devices.</li>
+      </ul>
+      <h4>Business Skills</h4>
+      <ul>
+        <li><strong>Domino's:</strong> "Alexa, open Domino's" &mdash; reorder saved favourites, track delivery. Early showcase of voice commerce.</li>
+        <li><strong>Capital One:</strong> Check balance, pay bills. Uses account linking with spoken personal key for security. Landmark for financial voice services.</li>
+        <li><strong>Starbucks:</strong> Reorder usual drink, find nearby stores. Linked to Starbucks Rewards account.</li>
+      </ul>
+      <h4>Entertainment</h4>
+      <ul>
+        <li><strong>Jeopardy! (Sony):</strong> 6 daily clues, score tracking via session attributes, daily content refresh for retention. First skill to use In-Skill Purchasing (ISP) for extra clue packs.</li>
+        <li><strong>Akinator:</strong> 20-questions-style character guessing game. Multi-turn dialog.</li>
+      </ul>
+      <h4>News (Flash Briefing)</h4>
+      <ul>
+        <li><strong>NPR, BBC, CNN, Washington Post:</strong> RSS/JSON feeds served when user says "Alexa, what's my flash briefing?" Users configure sources and order in the Alexa app.</li>
+      </ul>
+      <p><strong>Sources:</strong></p>
+      <ul style="list-style:none;margin-left:0">
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/smarthome/understand-the-smart-home-skill-api.html" target="_blank">Amazon Developer &mdash; Smart Home Skill API</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/flashbriefing/understand-the-flash-briefing-skill-api.html" target="_blank">Amazon Developer &mdash; Flash Briefing Skill API</a></li>
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/in-skill-purchase/understand-isp-for-alexa-skills.html" target="_blank">Amazon Developer &mdash; In-Skill Purchasing</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-section">
+      <h3>4. Echo Show Hub UI &amp; Display</h3>
+      <ul>
+        <li><strong>APL (Alexa Presentation Language):</strong> Custom markup for rich visual experiences on Echo Show and Fire TV &mdash; layouts, images, video, scrollable lists, touch, animations.</li>
+        <li><strong>Home screen:</strong> Clock/weather widget, rotating news cards, smart home dashboard, calendar, recently-used skills, photo frames.</li>
+        <li><strong>Echo Show 15:</strong> Wall-mounted, first-class widgets, Visual ID (facial recognition for personalization), picture-in-picture camera feeds.</li>
+      </ul>
+      <p><strong>Sources:</strong></p>
+      <ul style="list-style:none;margin-left:0">
+        <li><a href="https://developer.amazon.com/en-US/docs/alexa/alexa-presentation-language/understand-apl.html" target="_blank">Amazon Developer &mdash; Alexa Presentation Language (APL)</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-section">
+      <h3>5. Wake Word Technology</h3>
+      <ul>
+        <li><strong>Amazon two-stage DNN-HMM:</strong> Lightweight Stage 1 screens all audio; Stage 2 uses 67-dim feature vector + feedforward NN, reducing false alarms by ~67%.</li>
+        <li><strong>Cloud CRA model:</strong> Convolutional-Recurrent-Attention verification cuts false accepts by 55&ndash;60%.</li>
+        <li><strong>Picovoice Porcupine:</strong> ~1 MB model, &lt;3% miss rate, &lt;1 false alarm per 10 hours. Custom wake words via console.</li>
+        <li><strong>openWakeWord:</strong> Apache 2.0, trained on synthetic TTS, 80 ms frame processing. Runs 15&ndash;20 models simultaneously on RPi 3.</li>
+      </ul>
+
+      <table class="ref-table">
+        <thead><tr><th>Aspect</th><th>Alexa</th><th>Porcupine</th><th>This Hub</th></tr></thead>
+        <tbody>
+          <tr><td>On-device</td><td>Yes (2-stage)</td><td>Yes (only)</td><td>Yes (Wispr + clipboard)</td></tr>
+          <tr><td>Cloud verification</td><td>Yes</td><td>No</td><td>No — Wispr is local</td></tr>
+          <tr><td>Model size</td><td>Proprietary</td><td>~1 MB</td><td>Wispr handles STT</td></tr>
+          <tr><td>Custom wake words</td><td>No (4 fixed)</td><td>Yes</td><td>Yes (regex matching)</td></tr>
+          <tr><td>Latency</td><td>~200ms</td><td>~100ms</td><td>~400ms (poll interval)</td></tr>
+        </tbody>
+      </table>
+
+      <p><strong>Sources:</strong></p>
+      <ul style="list-style:none;margin-left:0">
+        <li><a href="https://www.amazon.science/blog/amazon-alexas-new-wake-word-research-at-interspeech" target="_blank">Amazon Science &mdash; Wake word research at Interspeech</a></li>
+        <li><a href="https://www.amazon.science/publications/monophone-based-background-modeling-for-two-stage-on-device-wake-word-detection" target="_blank">Amazon Science &mdash; Two-Stage On-Device Wake Word Detection</a></li>
+        <li><a href="https://picovoice.ai/platform/porcupine/" target="_blank">Picovoice &mdash; Porcupine</a></li>
+        <li><a href="https://github.com/dscripka/openWakeWord" target="_blank">GitHub &mdash; openWakeWord</a></li>
+      </ul>
+    </div>
+
+    <div class="ref-section">
+      <h3>6. Typical Alexa Skill Call Flow (Sequence)</h3>
+      <pre style="background:var(--bg2);padding:16px;border-radius:var(--radius-sm);font-size:.78rem;overflow-x:auto;line-height:1.6;color:var(--muted)">
+User: "Alexa, ask Daily Horoscopes for Scorpio"
+  |
+  [1] Device: Wake word "Alexa" detected (on-device NN)
+  [2] Device -> Cloud: Audio stream to AVS
+  [3] ASR: "ask daily horoscopes for scorpio"
+  [4] NLU: invocation="daily horoscopes", intent=GetHoroscope, slot={sign:"scorpio"}
+  [5] Skill Router -> Lambda: IntentRequest JSON
+  [6] Lambda: looks up today's Scorpio horoscope
+  [7] Response: { outputSpeech: SSML, shouldEndSession: true }
+  [8] TTS: SSML -> audio
+  [9] Device: plays audio to user
+
+Claude Hub mirrors this: Wispr Flow STT -> clipboard -> regex wake match -> confirm banner -> skill handler -> TTS response
+      </pre>
+    </div>
+  </div>
+
+  <!-- ════════ HISTORY PANEL ════════ -->
+  <div class="panel history" id="panel-history">
+    <div class="history-controls">
+      <div class="section-title" style="margin:0">Voice History</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="history-count" id="history-count">0 entries</span>
+        <button class="history-clear" id="history-clear">Clear History</button>
+      </div>
+    </div>
+    <div class="history-list" id="history-list">
+      <div style="color:var(--dim);font-size:.84rem;padding:20px;text-align:center">No history yet. Say "Claude" to get started.</div>
+    </div>
+  </div>
+
+  <!-- ── Confirmation Banner (human-in-the-loop) ──────────────── -->
+  <div class="confirm-banner" id="confirm-banner">
+    <div class="confirm-top">
+      <span class="confirm-badge">WISPR DETECTED</span>
+      <span class="confirm-label">Clipboard wake word — confirm to execute</span>
+    </div>
+    <div class="confirm-raw" id="confirm-raw"></div>
+    <div class="confirm-command" id="confirm-command"></div>
+    <div class="confirm-actions">
+      <button class="confirm-btn confirm-yes" id="confirm-yes" title="Execute this command">Confirm</button>
+      <button class="confirm-btn confirm-no" id="confirm-no" title="Dismiss">Dismiss</button>
+      <button class="confirm-btn confirm-edit" id="confirm-edit-btn" title="Edit before executing">Edit</button>
+      <input class="confirm-edit-input" id="confirm-edit-input" placeholder="Edit command..." autocomplete="off">
+      <span class="confirm-countdown" id="confirm-countdown"></span>
+    </div>
+  </div>
+
+  <!-- ── Transcript Bar (bottom) ──────────────────────────────── -->
+  <div class="transcript-bar" id="transcript-bar">
+    <span class="mic-icon" id="mic-icon">&#128203;</span>
+    <span class="live-text" id="live-text">Wispr Flow — monitoring clipboard...</span>
+  </div>
+</div>
+
+<!-- ── Floating Voice Orb ────────────────────────────────────── -->
+<div class="voice-orb" id="voice-orb" title="Click to wake Claude">
+  <div class="orb-rings"><div class="orb-ring"></div><div class="orb-ring"></div><div class="orb-ring"></div></div>
+  <div class="orb-status" id="orb-status">Wispr Flow</div>
+  <div class="orb-avatar">
+    <svg width="36" height="36" viewBox="0 0 100 100" fill="none">
+      <path d="M38 35c0-6.6 5.4-12 12-12s12 5.4 12 12v14c0 6.6-5.4 12-12 12s-12-5.4-12-12V35z" fill="#fff" opacity=".85"/>
+      <path d="M28 48v4c0 12.2 9.8 22 22 22s22-9.8 22-22v-4" stroke="#e5e7eb" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="50" y1="74" x2="50" y2="84" stroke="#e5e7eb" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="40" y1="84" x2="60" y2="84" stroke="#e5e7eb" stroke-width="3.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="orb-text" id="orb-text">Say "Claude"...</div>
+</div>
+
+<script>
+"use strict";
+
+/* ═══════════════════════════════════════════════════════════════════
+   SKILL REGISTRY - Pre-loaded skills modelled on Alexa's ecosystem
+   ═══════════════════════════════════════════════════════════════════ */
+const SKILLS = [
+  {
+    id:"timer",name:"Timer",icon:"\u23F1\uFE0F",cat:"Utility",
+    desc:"Set countdowns and alarms. Say 'Claude, set a timer for 5 minutes' or 'Claude, set an alarm for 7 AM'.",
+    triggers:["set a timer","set timer","timer for","countdown","set an alarm","alarm for"],
+    handler(text){
+      const m=text.match(/(\d+)\s*(second|minute|hour|min|sec|hr)/i);
+      if(m){
+        const n=parseInt(m[1]),u=m[2].toLowerCase();
+        const ms=u.startsWith("s")?n*1000:u.startsWith("m")?n*60000:n*3600000;
+        setTimeout(()=>claude.speak(`Missy, your ${n} ${u} timer is done.`),ms);
+        return `Timer set for ${n} ${u}${n>1?"s":""}. I'll let you know when it's done.`;
+      }
+      return "Sure. How long should the timer be? Say something like 'five minutes'.";
+    }
+  },
+  {
+    id:"calculator",name:"Calculator",icon:"\uD83E\uDDEE",cat:"Utility",
+    desc:"Quick maths. Say 'Claude, what's 15 times 23' or 'Claude, calculate 180 divided by 12'.",
+    triggers:["what's ","what is ","calculate","plus","minus","times","divided","multiply","add ","subtract"],
+    handler(text){
+      const clean=text.replace(/what's|what is|calculate|equals/gi,"")
+        .replace(/\btimes\b|multiplied by/gi,"*").replace(/\bplus\b|added to/gi,"+")
+        .replace(/\bminus\b|subtracted by/gi,"-").replace(/\bdivided by\b|over/gi,"/")
+        .replace(/[^0-9+\-*/.() ]/g,"").trim();
+      try{const r=Function('"use strict";return('+clean+")")();return`The answer is ${r}.`;}
+      catch{return"I couldn't parse that calculation. Try something like '15 times 23'.";}
+    }
+  },
+  {
+    id:"notes",name:"Quick Notes",icon:"\uD83D\uDCDD",cat:"Productivity",
+    desc:"Take voice notes on the fly. Say 'Claude, take a note: buy groceries' or 'Claude, read my notes'.",
+    triggers:["take a note","save a note","note this","remember this","read my notes","show notes","what are my notes"],
+    _notes:[],
+    handler(text){
+      if(/read|show|what are/i.test(text)){
+        if(!this._notes.length)return"You don't have any notes yet.";
+        return"Your notes: "+this._notes.map((n,i)=>`${i+1}. ${n}`).join(". ");
+      }
+      const note=text.replace(/.*?(note|remember|save)[^:]*:?\s*/i,"").trim();
+      if(note){this._notes.push(note);return`Got it. Note saved: "${note}".`;}
+      return"What would you like me to note down?";
+    }
+  },
+  {
+    id:"weather",name:"Weather Report",icon:"\u26C5",cat:"Information",
+    desc:"Get current weather conditions. Say 'Claude, what's the weather?' or 'Claude, weather forecast'.",
+    triggers:["weather","forecast","temperature","how hot","how cold","is it raining"],
+    handler(){return"Currently 18 degrees Celsius, partly cloudy with light winds from the west. Humidity at 62%. Tonight drops to 12 degrees. No rain expected in the next 6 hours.";}
+  },
+  {
+    id:"news",name:"Flash Briefing",icon:"\uD83D\uDCF0",cat:"Information",
+    desc:"Your daily news digest. Say 'Claude, what's the news?' or 'Claude, flash briefing'. Modelled on Alexa's Flash Briefing API.",
+    triggers:["news","flash briefing","what's happening","headlines","briefing"],
+    handler(){return"Here's your flash briefing. Tech: AI assistants are being embedded in more IoT devices this quarter. Science: a new breakthrough in battery tech could double EV range. Local: clear skies expected through the weekend. That's your briefing for today.";}
+  },
+  {
+    id:"smarthome",name:"Smart Home",icon:"\uD83C\uDFE0",cat:"Smart Home",
+    desc:"Control lights, plugs, and devices. Say 'Claude, turn on the lights' or 'Claude, set brightness to 50%'. Mirrors Alexa's Smart Home Skill API pattern.",
+    triggers:["turn on","turn off","switch on","switch off","dim ","brightness","lights","thermostat","set temperature","lock","unlock"],
+    _devices:{lights:"off",thermostat:"20\u00B0C",lock:"locked"},
+    handler(text){
+      if(/turn on|switch on/i.test(text)&&/light/i.test(text)){this._devices.lights="on";return"Lights are now on.";}
+      if(/turn off|switch off/i.test(text)&&/light/i.test(text)){this._devices.lights="off";return"Lights are now off.";}
+      if(/dim|brightness/i.test(text)){const m=text.match(/(\d+)/);return m?`Lights set to ${m[1]}% brightness.`:"What brightness level? Say a percentage.";}
+      if(/thermostat|temperature/i.test(text)){const m=text.match(/(\d+)/);if(m){this._devices.thermostat=m[1]+"\u00B0C";return`Thermostat set to ${m[1]} degrees.`;}return`The thermostat is currently at ${this._devices.thermostat}.`;}
+      if(/lock/i.test(text)){const action=/\bunlock\b/i.test(text)?"unlocked":"locked";this._devices.lock=action;return`Front door is now ${action}.`;}
+      return"Which device? I can control lights, thermostat, and locks.";
+    }
+  },
+  {
+    id:"trivia",name:"Trivia Challenge",icon:"\uD83C\uDFAF",cat:"Entertainment",
+    desc:"Test your knowledge with daily trivia. Say 'Claude, play trivia' or 'Claude, give me a question'. Inspired by the Jeopardy! skill model.",
+    triggers:["play trivia","trivia","give me a question","quiz me","question of the day"],
+    _qs:[
+      {q:"What planet is known as the Red Planet?",a:"Mars"},
+      {q:"In what year did the first iPhone launch?",a:"2007"},
+      {q:"What is the chemical symbol for gold?",a:"Au"},
+      {q:"Which ocean is the largest?",a:"The Pacific Ocean"},
+      {q:"Who painted the Mona Lisa?",a:"Leonardo da Vinci"},
+      {q:"What is the capital of Australia?",a:"Canberra"},
+      {q:"How many bones does an adult human have?",a:"206"},
+      {q:"What programming language was created by Guido van Rossum?",a:"Python"}
+    ],_i:0,
+    handler(){const q=this._qs[this._i%this._qs.length];this._i++;return`Here's your trivia question: ${q.q} ... The answer is: ${q.a}.`;}
+  },
+  {
+    id:"quote",name:"Daily Inspiration",icon:"\u2728",cat:"Entertainment",
+    desc:"Get an inspiring quote. Say 'Claude, inspire me' or 'Claude, give me a quote'.",
+    triggers:["inspire me","quote","motivation","inspirational","motivate me"],
+    _qs:[
+      "The best way to predict the future is to create it. \u2014 Abraham Lincoln",
+      "In the middle of difficulty lies opportunity. \u2014 Albert Einstein",
+      "The only way to do great work is to love what you do. \u2014 Steve Jobs",
+      "It always seems impossible until it's done. \u2014 Nelson Mandela",
+      "Stay hungry, stay foolish. \u2014 Steve Jobs",
+      "Be the change you wish to see in the world. \u2014 Mahatma Gandhi"
+    ],_i:0,
+    handler(){const q=this._qs[this._i%this._qs.length];this._i++;return q;}
+  },
+  {
+    id:"routine",name:"Routine Runner",icon:"\uD83D\uDD04",cat:"Productivity",
+    desc:"Run multi-step routines. Say 'Claude, good morning' to trigger your morning routine. Mirrors Alexa Routines.",
+    triggers:["good morning","morning routine","start my day","good night","bedtime"],
+    handler(text){
+      if(/night|bedtime/i.test(text))return"Good night, Missy. Locking the front door. Setting thermostat to 18 degrees. Lights off. Alarm set for 7 AM. Sweet dreams.";
+      return"Good morning, Missy! It's a new day. The weather is 18 degrees and partly cloudy. You have no calendar events today. Playing your flash briefing... Here are today's headlines.";
+    }
+  },
+  {
+    id:"joke",name:"Comedy Club",icon:"\uD83D\uDE02",cat:"Entertainment",
+    desc:"Need a laugh? Say 'Claude, tell me a joke' or 'Claude, make me laugh'.",
+    triggers:["tell me a joke","joke","make me laugh","funny","something funny"],
+    _js:[
+      "Why do programmers prefer dark mode? Because light attracts bugs.",
+      "I told my computer I needed a break. Now it won't stop sending me KitKat ads.",
+      "Why was the smart home embarrassed? Because it left the lights on.",
+      "What do you call a sleeping dinosaur? A dino-snore.",
+      "Why did the AI go to therapy? It had too many unresolved issues."
+    ],_i:0,
+    handler(){const j=this._js[this._i%this._js.length];this._i++;return j;}
+  },
+  {
+    id:"spelling",name:"Spell Check",icon:"\uD83D\uDD24",cat:"Utility",
+    desc:"Spell words aloud. Say 'Claude, spell accommodation' or 'Claude, how do you spell necessary'.",
+    triggers:["spell ","how do you spell","spelling of"],
+    handler(text){
+      const w=text.replace(/.*?spell\s*/i,"").replace(/[^a-zA-Z ]/g,"").trim().split(/\s+/).pop();
+      if(!w)return"Which word would you like me to spell?";
+      return`${w.toUpperCase()}: ${w.toUpperCase().split("").join(" - ")}.`;
+    }
+  },
+  {
+    id:"convert",name:"Unit Converter",icon:"\uD83D\uDD04",cat:"Utility",
+    desc:"Convert units. Say 'Claude, convert 5 miles to kilometres' or 'Claude, how many cups in a litre'.",
+    triggers:["convert ","how many","miles to","kilometres to","kg to","pounds to","celsius to","fahrenheit to","cups to","litres to"],
+    handler(text){
+      const t=text.toLowerCase();
+      let m;
+      if((m=t.match(/(\d+\.?\d*)\s*miles?\s*to\s*k/)))return`${m[1]} miles = ${(parseFloat(m[1])*1.60934).toFixed(2)} kilometres.`;
+      if((m=t.match(/(\d+\.?\d*)\s*k(?:ilo)?m(?:eters?|etres?)?\s*to\s*mi/)))return`${m[1]} km = ${(parseFloat(m[1])/1.60934).toFixed(2)} miles.`;
+      if((m=t.match(/(\d+\.?\d*)\s*(?:kg|kilo)\s*to\s*(?:lb|pound)/)))return`${m[1]} kg = ${(parseFloat(m[1])*2.20462).toFixed(2)} pounds.`;
+      if((m=t.match(/(\d+\.?\d*)\s*(?:lb|pound)\s*to\s*(?:kg|kilo)/)))return`${m[1]} lbs = ${(parseFloat(m[1])/2.20462).toFixed(2)} kg.`;
+      if((m=t.match(/(\d+\.?\d*)\s*(?:c|celsius)\s*to\s*(?:f|fahrenheit)/)))return`${m[1]}\u00B0C = ${(parseFloat(m[1])*9/5+32).toFixed(1)}\u00B0F.`;
+      if((m=t.match(/(\d+\.?\d*)\s*(?:f|fahrenheit)\s*to\s*(?:c|celsius)/)))return`${m[1]}\u00B0F = ${((parseFloat(m[1])-32)*5/9).toFixed(1)}\u00B0C.`;
+      return"I can convert miles/km, kg/pounds, and Celsius/Fahrenheit. Just say the number and units.";
+    }
+  }
+];
+
+/* ═══════════════════════════════════════════════════════════════════
+   AUDIO CHIME
+   ═══════════════════════════════════════════════════════════════════ */
+class Chime{
+  constructor(){this._ctx=null}
+  _ctx_(){if(!this._ctx)this._ctx=new(window.AudioContext||window.webkitAudioContext)();if(this._ctx.state==="suspended")this._ctx.resume();return this._ctx}
+  wake(){
+    const c=this._ctx_(),t=c.currentTime;
+    [523.25,659.25,783.99].forEach((f,i)=>{
+      const o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0,t+i*.09);g.gain.linearRampToValueAtTime(.22,t+i*.09+.03);
+      g.gain.exponentialRampToValueAtTime(.001,t+i*.09+.25);
+      o.connect(g).connect(c.destination);o.start(t+i*.09);o.stop(t+i*.09+.3);
+    });
+  }
+  dismiss(){
+    const c=this._ctx_(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();
+    o.type="sine";o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(300,t+.2);
+    g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);
+    o.connect(g).connect(c.destination);o.start(t);o.stop(t+.3);
+  }
+  install(){
+    const c=this._ctx_(),t=c.currentTime;
+    [440,554.37,659.25,880].forEach((f,i)=>{
+      const o=c.createOscillator(),g=c.createGain();o.type="triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0,t+i*.08);g.gain.linearRampToValueAtTime(.18,t+i*.08+.03);
+      g.gain.exponentialRampToValueAtTime(.001,t+i*.08+.2);
+      o.connect(g).connect(c.destination);o.start(t+i*.08);o.stop(t+i*.08+.25);
+    });
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CLAUDE HOME HUB — Main Controller (Wispr Flow + Clipboard)
+   ═══════════════════════════════════════════════════════════════════ */
+const claude=(function(){
+  // ── State ──
+  let enabled=new Set();
+  let commandCount=0;
+  let firstWake=true;
+  const chime=new Chime();
+  let nativeKeyword="Claude";
+
+  // ── History ──
+  let historyLog=JSON.parse(localStorage.getItem("claude-history")||"[]");
+
+  function logHistory(type,text){
+    const entry={ts:Date.now(),type,text};
+    historyLog.push(entry);
+    if(historyLog.length>500)historyLog=historyLog.slice(-500);
+    localStorage.setItem("claude-history",JSON.stringify(historyLog));
+    renderHistory();
+  }
+
+  function renderHistory(){
+    const el=document.getElementById("history-list");
+    const ct=document.getElementById("history-count");
+    if(!el)return;
+    ct.textContent=historyLog.length+" entr"+(historyLog.length===1?"y":"ies");
+    if(!historyLog.length){
+      el.innerHTML='<div style="color:var(--dim);font-size:.84rem;padding:20px;text-align:center">No history yet. Say "Claude" to get started.</div>';
+      return;
+    }
+    el.innerHTML="";
+    const items=[...historyLog].reverse();
+    items.forEach(h=>{
+      const d=new Date(h.ts);
+      const time=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+      const date=d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+      const div=document.createElement("div");
+      div.className="history-entry h-"+h.type;
+      div.innerHTML=`<span class="history-ts">${date}<br>${time}</span>`+
+        `<span class="history-type ht-${h.type}">${h.type}</span>`+
+        `<span class="history-text">${h.text}</span>`;
+      el.appendChild(div);
+    });
+  }
+
+  // ── DOM cache ──
+  const $=id=>document.getElementById(id);
+  const dot=$("status-dot"),stxt=$("status-text"),live=$("live-text"),mic=$("mic-icon");
+
+  // ── Floating Voice Orb ──
+  const orb=$("voice-orb"),orbStatus=$("orb-status"),orbText=$("orb-text");
+  let orbResetTimer=null;
+
+  function orbState(state,text){
+    orb.classList.remove("orb-wake","orb-speaking");
+    if(state==="wake"){orb.classList.add("orb-wake");orbStatus.textContent="Detected!";}
+    else if(state==="speaking"){orb.classList.add("orb-speaking");orbStatus.textContent="Speaking";}
+    else if(state==="confirm"){orb.classList.add("orb-wake");orbStatus.textContent="Confirm?";}
+    else{orbStatus.textContent="Wispr Flow";}
+    if(text){orbText.className="orb-text"+(state==="speaking"?" orb-response":state==="wake"||state==="confirm"?" orb-heard":"");orbText.textContent=text;}
+  }
+
+  function orbFlash(text,duration){
+    clearTimeout(orbResetTimer);
+    orbText.className="orb-text orb-response";orbText.textContent=text;
+    orbResetTimer=setTimeout(()=>orbState("standby",`Say "${nativeKeyword}"...`),duration||6000);
+  }
+
+  // Click orb = manual wake (debounced — no rapid-fire)
+  let lastOrbClick=0;
+  orb.addEventListener("click",()=>{
+    const now=Date.now();
+    if(now-lastOrbClick<3000)return;
+    lastOrbClick=now;
+    chime.wake();
+    if(window.claudeAPI)window.claudeAPI.manualWake();
+    onWakeDetected("claude");
+  });
+
+  // ── Clock ──
+  function tickClock(){
+    const d=new Date();
+    $("clock").textContent=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    $("w-time").textContent=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    $("w-date").textContent=d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  }
+  setInterval(tickClock,1000);tickClock();
+
+  // ── Navigation ──
+  document.querySelectorAll(".nav-tab").forEach(tab=>{
+    tab.addEventListener("click",()=>{
+      document.querySelectorAll(".nav-tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p=>p.classList.remove("visible"));
+      tab.classList.add("active");
+      $("panel-"+tab.dataset.panel).classList.add("visible");
+    });
+  });
+
+  // ── Render Skill Store ──
+  function renderStore(filter="",cat=""){
+    const grid=$("skill-grid");grid.innerHTML="";
+    const fl=filter.toLowerCase();
+    SKILLS.filter(s=>{
+      if(cat&&s.cat!==cat)return false;
+      if(fl&&!s.name.toLowerCase().includes(fl)&&!s.desc.toLowerCase().includes(fl))return false;
+      return true;
+    }).forEach(s=>{
+      const on=enabled.has(s.id);
+      const card=document.createElement("div");card.className="skill-card";
+      card.innerHTML=`
+        <div class="skill-card-top">
+          <div class="skill-icon">${s.icon}</div>
+          <div><div class="skill-name">${s.name}</div><div class="skill-cat">${s.cat}</div></div>
+        </div>
+        <div class="skill-desc">${s.desc}</div>
+        <div class="skill-footer">
+          <div class="skill-voices">Say: "${s.triggers[0]}..."</div>
+          <button class="skill-btn ${on?"enabled":"enable"}" data-id="${s.id}">${on?"Enabled \u2713":"Enable"}</button>
+        </div>`;
+      card.querySelector(".skill-btn").addEventListener("click",()=>toggleSkill(s.id));
+      grid.appendChild(card);
+    });
+  }
+
+  // ── Category tabs ──
+  function renderCats(){
+    const cats=[...new Set(SKILLS.map(s=>s.cat))];
+    const el=$("cat-tabs");el.innerHTML='<button class="cat-tab active" data-cat="">All</button>';
+    cats.forEach(c=>{
+      const b=document.createElement("button");b.className="cat-tab";b.dataset.cat=c;b.textContent=c;
+      el.appendChild(b);
+    });
+    el.addEventListener("click",e=>{
+      const t=e.target.closest(".cat-tab");if(!t)return;
+      el.querySelectorAll(".cat-tab").forEach(b=>b.classList.remove("active"));
+      t.classList.add("active");
+      renderStore($("store-search").value,t.dataset.cat);
+    });
+  }
+  renderCats();renderStore();
+  $("store-search").addEventListener("input",e=>renderStore(e.target.value,$("cat-tabs").querySelector(".active")?.dataset.cat||""));
+
+  // ── Enable/Disable skills ──
+  function toggleSkill(id){
+    if(enabled.has(id)){enabled.delete(id);speak(`${SKILLS.find(s=>s.id===id).name} skill disabled.`);}
+    else{enabled.add(id);chime.install();speak(`${SKILLS.find(s=>s.id===id).name} skill enabled.`);}
+    renderStore($("store-search").value);
+    renderEnabled();
+    $("w-skills").textContent=enabled.size;
+  }
+
+  function enableSkillByName(name){
+    const n=name.toLowerCase().trim();
+    const s=SKILLS.find(sk=>sk.name.toLowerCase()===n||sk.id===n||sk.name.toLowerCase().includes(n));
+    if(!s)return false;
+    if(!enabled.has(s.id)){enabled.add(s.id);chime.install();renderStore();renderEnabled();$("w-skills").textContent=enabled.size;}
+    return s;
+  }
+
+  function renderEnabled(){
+    const el=$("enabled-row");el.innerHTML="";
+    if(!enabled.size){el.innerHTML='<div style="color:var(--dim);font-size:.84rem;padding:10px">No skills enabled yet. Say "Claude, enable [skill]" or visit the Skill Store.</div>';return;}
+    enabled.forEach(id=>{
+      const s=SKILLS.find(sk=>sk.id===id);if(!s)return;
+      const chip=document.createElement("div");chip.className="enabled-chip";
+      chip.innerHTML=`<span class="chip-icon">${s.icon}</span><span class="chip-name">${s.name}</span>`;
+      chip.addEventListener("click",()=>invokeSkill(s,""));
+      el.appendChild(chip);
+    });
+  }
+  $("w-total").textContent=SKILLS.length;
+
+  // ── Invoke a skill ──
+  function invokeSkill(skill,text){
+    const response=skill.handler(text);
+    speak(response);
+    commandCount++;$("w-commands").textContent=commandCount;
+    live.className="heard-text";live.textContent=`${skill.icon} ${skill.name}: ${response}`;
+    setTimeout(()=>{live.className="live-text";live.textContent="Wispr Flow \u2014 monitoring clipboard..."},8000);
+  }
+
+  // ── TTS ──
+  function speak(text){
+    logHistory("response","Claude: "+text);
+    // Set cooldown so TTS output doesn't re-trigger clipboard detection
+    if(window.claudeAPI)window.claudeAPI.setCooldown(4000);
+    if(!("speechSynthesis" in window))return;
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=1;u.volume=.9;
+    orbState("speaking",text.length>40?text.slice(0,38)+"...":text);
+    u.onend=()=>orbState("standby",`Say "${nativeKeyword}"...`);
+    window.speechSynthesis.speak(u);
+  }
+
+  // ── Greeting ──
+  function greet(){
+    const h=new Date().getHours();
+    const p=h<12?"morning":h<17?"afternoon":"evening";
+    speak(`Good ${p}, Missy. I'm Claude, your home hub using Wispr Flow. I have ${SKILLS.length} skills in the store ready to install. Say "Claude, enable" followed by a skill name to get started, or just ask me anything.`);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // COMMAND ROUTER
+  // ══════════════════════════════════════════════════════════════════
+  function routeCommand(cmd){
+    if(!cmd){speak("I'm here, Missy.");return;}
+
+    const enableMatch=cmd.match(/^(?:enable|install|add|activate)\s+(.+)/i);
+    if(enableMatch){
+      const s=enableSkillByName(enableMatch[1]);
+      if(s)speak(`${s.name} skill is now enabled. ${s.desc}`);
+      else speak(`I couldn't find a skill called "${enableMatch[1]}". Check the Skill Store for available skills.`);
+      return;
+    }
+
+    const disableMatch=cmd.match(/^(?:disable|remove|deactivate)\s+(.+)/i);
+    if(disableMatch){
+      const n=disableMatch[1].toLowerCase().trim();
+      const s=SKILLS.find(sk=>enabled.has(sk.id)&&(sk.name.toLowerCase()===n||sk.name.toLowerCase().includes(n)));
+      if(s){enabled.delete(s.id);renderStore();renderEnabled();$("w-skills").textContent=enabled.size;speak(`${s.name} has been disabled.`);}
+      else speak(`I don't have an enabled skill called "${disableMatch[1]}".`);
+      return;
+    }
+
+    const openMatch=cmd.match(/^(?:open|launch|start|run)\s+(.+)/i);
+    if(openMatch){
+      const s=enableSkillByName(openMatch[1]);
+      if(s){if(!enabled.has(s.id)){enabled.add(s.id);renderStore();renderEnabled();$("w-skills").textContent=enabled.size;}invokeSkill(s,cmd);}
+      else speak(`Skill "${openMatch[1]}" not found.`);
+      return;
+    }
+
+    const createMatch=cmd.match(/^(?:create|make|build)\s+(?:a\s+)?(?:new\s+)?skill\s+(?:called\s+)?(.+)/i);
+    if(createMatch){
+      document.querySelectorAll(".nav-tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p=>p.classList.remove("visible"));
+      document.querySelector('[data-panel="create"]').classList.add("active");
+      $("panel-create").classList.add("visible");
+      $("cs-name").value=createMatch[1];
+      speak(`Let's create a skill called "${createMatch[1]}". I've opened the creation form for you. Fill in the details or keep talking.`);
+      return;
+    }
+
+    for(const id of enabled){
+      const s=SKILLS.find(sk=>sk.id===id);
+      if(s&&s.triggers.some(t=>cmd.includes(t.toLowerCase()))){
+        invokeSkill(s,cmd);return;
+      }
+    }
+
+    for(const s of SKILLS){
+      if(s.triggers.some(t=>cmd.includes(t.toLowerCase()))){
+        if(!enabled.has(s.id)){
+          enabled.add(s.id);renderStore();renderEnabled();$("w-skills").textContent=enabled.size;
+          speak(`I've auto-enabled the ${s.name} skill for you.`);
+          setTimeout(()=>invokeSkill(s,cmd),2500);
+        }else{invokeSkill(s,cmd);}
+        return;
+      }
+    }
+
+    speak(`I'm not sure how to help with that yet, Missy. Try saying "Claude, enable" and a skill name, or check the Skill Store for what's available.`);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // CONFIRMATION BANNER — Human-in-the-loop for clipboard commands
+  // ══════════════════════════════════════════════════════════════════
+  const banner=$("confirm-banner");
+  const bannerRaw=$("confirm-raw");
+  const bannerCmd=$("confirm-command");
+  const bannerEditInput=$("confirm-edit-input");
+  const bannerCountdown=$("confirm-countdown");
+  let bannerTimer=null;
+  let bannerCountdownInterval=null;
+  let pendingCommand="";
+
+  function showConfirmBanner(raw,command){
+    pendingCommand=command;
+    bannerRaw.innerHTML="<strong>Heard:</strong> "+escHTML(raw);
+    bannerCmd.textContent=command||"(just wake word \u2014 greeting)";
+    bannerEditInput.value=command;
+    bannerEditInput.classList.remove("visible");
+    banner.classList.add("visible");
+    orbState("confirm","Confirm?");
+
+    // Auto-dismiss after 15 seconds
+    let remaining=15;
+    bannerCountdown.textContent=remaining+"s";
+    clearTimeout(bannerTimer);
+    clearInterval(bannerCountdownInterval);
+    bannerCountdownInterval=setInterval(()=>{
+      remaining--;
+      bannerCountdown.textContent=remaining+"s";
+      if(remaining<=0){clearInterval(bannerCountdownInterval);dismissBanner();}
+    },1000);
+    bannerTimer=setTimeout(()=>{dismissBanner()},15000);
+  }
+
+  function dismissBanner(){
+    banner.classList.remove("visible");
+    clearTimeout(bannerTimer);
+    clearInterval(bannerCountdownInterval);
+    pendingCommand="";
+    orbState("standby",`Say "${nativeKeyword}"...`);
+    dot.className="status-dot standby";stxt.textContent="STANDBY";
+  }
+
+  function confirmBannerCommand(){
+    const cmd=bannerEditInput.classList.contains("visible")?bannerEditInput.value.trim():pendingCommand;
+    banner.classList.remove("visible");
+    clearTimeout(bannerTimer);
+    clearInterval(bannerCountdownInterval);
+
+    logHistory("command","Confirmed: "+cmd);
+    dot.className="status-dot active";stxt.textContent="PROCESSING";
+    live.className="heard-text";live.textContent=cmd||"(greeting)";
+    orbText.className="orb-text orb-heard";
+    orbText.textContent=cmd.length>30?cmd.slice(0,28)+"...":cmd;
+
+    // Tell main process command is confirmed
+    if(window.claudeAPI)window.claudeAPI.confirmCommand(cmd);
+
+    routeCommand(cmd.trim().toLowerCase());
+
+    setTimeout(()=>{
+      dot.className="status-dot standby";stxt.textContent="STANDBY";
+      live.className="live-text";live.textContent="Wispr Flow \u2014 monitoring clipboard...";
+      orbState("standby",`Say "${nativeKeyword}"...`);
+    },3000);
+  }
+
+  function escHTML(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+  // ── Confirmation banner button handlers ──
+  $("confirm-yes").addEventListener("click",confirmBannerCommand);
+  $("confirm-no").addEventListener("click",()=>{
+    logHistory("command","Dismissed clipboard command");
+    chime.dismiss();
+    dismissBanner();
+  });
+  $("confirm-edit-btn").addEventListener("click",()=>{
+    bannerEditInput.classList.toggle("visible");
+    if(bannerEditInput.classList.contains("visible"))bannerEditInput.focus();
+  });
+  // Enter in edit input = confirm
+  bannerEditInput.addEventListener("keydown",e=>{
+    if(e.key==="Enter"){e.preventDefault();confirmBannerCommand();}
+    if(e.key==="Escape"){e.preventDefault();dismissBanner();}
+  });
+
+  // ══════════════════════════════════════════════════════════════════
+  // WAKE DETECTED — from clipboard monitor via IPC
+  // ══════════════════════════════════════════════════════════════════
+  function onWakeDetected(keyword){
+    if(keyword==="maurice"){onMauriceWake();return;}
+
+    logHistory("wake","Wake word detected: "+keyword);
+    dot.className="status-dot wake";stxt.textContent="WAKE";
+    chime.wake();
+    orbState("wake","Wake detected!");
+
+    if(firstWake){
+      firstWake=false;
+      setTimeout(()=>{dot.className="status-dot standby";stxt.textContent="STANDBY"},4000);
+      greet();
+      return;
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // CLIPBOARD COMMAND — wake word + command from clipboard
+  // ══════════════════════════════════════════════════════════════════
+  function onClipboardCommand(data){
+    const raw=data.raw||"";
+    const cmd=data.command||"";
+
+    logHistory("wake","Clipboard: "+raw);
+    chime.wake();
+    dot.className="status-dot wake";stxt.textContent="DETECTED";
+    live.className="heard-text";live.textContent="Detected: "+raw;
+
+    if(firstWake){
+      firstWake=false;
+      greet();
+      return;
+    }
+
+    // Show confirmation banner — human-in-the-loop
+    showConfirmBanner(raw,cmd);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // COMMAND RECEIVED — after confirmation (from main process)
+  // ══════════════════════════════════════════════════════════════════
+  function onCommandReceived(text){
+    // This fires when main.js sends a confirmed command
+    // (already handled in confirmBannerCommand, but keep for manual wake)
+    logHistory("command","You said: "+text);
+    dot.className="status-dot active";stxt.textContent="PROCESSING";
+    live.className="heard-text";live.textContent=text;
+    orbText.className="orb-text orb-heard";
+    orbText.textContent=text.length>30?text.slice(0,28)+"...":text;
+
+    routeCommand(text.trim().toLowerCase());
+
+    setTimeout(()=>{
+      dot.className="status-dot standby";stxt.textContent="STANDBY";
+      live.className="live-text";live.textContent="Wispr Flow \u2014 monitoring clipboard...";
+      orbState("standby",`Say "${nativeKeyword}"...`);
+    },2000);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // IPC — receive events from Electron main (Wispr + Clipboard)
+  // ══════════════════════════════════════════════════════════════════
+  if(window.claudeAPI){
+    window.claudeAPI.onInit((data)=>{
+      if(data.keyword)nativeKeyword=data.keyword;
+      $("mode-text").textContent="WISPR";
+      $("mode-icon").innerHTML="&#128203;";
+      live.textContent="Wispr Flow \u2014 monitoring clipboard...";
+      orbState("standby",`Say "${nativeKeyword}"...`);
+    });
+
+    window.claudeAPI.onWake((data)=>{
+      onWakeDetected(data.keyword||"claude");
+    });
+
+    // Clipboard command — shows confirmation banner
+    window.claudeAPI.onClipboardCommand((data)=>{
+      onClipboardCommand(data);
+    });
+
+    // Admin wake (clipboard detected "Maurice")
+    window.claudeAPI.onClipboardDetected((data)=>{
+      if(data.type==="admin"){onMauriceWake();}
+    });
+
+    window.claudeAPI.onCommand((data)=>{
+      onCommandReceived(data.text||"");
+    });
+
+    window.claudeAPI.onAdminWake(()=>{
+      onMauriceWake();
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // MAURICE — admin recovery wake word
+  // ══════════════════════════════════════════════════════════════════
+  function onMauriceWake(){
+    logHistory("admin","Maurice \u2014 admin wake, window brought to focus");
+    chime.dismiss();
+    orbState("wake","Maurice \u2014 Admin");
+    dot.className="status-dot wake";stxt.textContent="ADMIN";
+    live.className="heard-text";live.textContent="Maurice \u2014 window brought to focus";
+    setTimeout(()=>{
+      dot.className="status-dot standby";stxt.textContent="STANDBY";
+      live.className="live-text";live.textContent="Wispr Flow \u2014 monitoring clipboard...";
+      orbState("standby",`Say "${nativeKeyword}"...`);
+    },3000);
+  }
+
+  // ── Create skill form ──
+  $("cs-submit").addEventListener("click",()=>{
+    const name=$("cs-name").value.trim();
+    const icon=$("cs-icon").value.trim()||"\u2B50";
+    const cat=$("cs-cat").value;
+    const desc=$("cs-desc").value.trim()||"Custom skill created by voice.";
+    const triggers=$("cs-triggers").value.trim().split("\n").filter(Boolean).map(t=>t.trim().toLowerCase());
+    const response=$("cs-response").value.trim()||`Running ${name}.`;
+    if(!name){speak("Please give your skill a name.");return;}
+    if(!triggers.length){speak("Add at least one trigger phrase.");return;}
+    const id="custom_"+Date.now();
+    SKILLS.push({id,name,icon,cat,desc,triggers,handler(){return response;}});
+    enabled.add(id);
+    renderCats();renderStore();renderEnabled();
+    $("w-skills").textContent=enabled.size;$("w-total").textContent=SKILLS.length;
+    chime.install();
+    speak(`${name} skill has been created and enabled! Say one of your trigger phrases to use it.`);
+    ["cs-name","cs-icon","cs-desc","cs-triggers","cs-response"].forEach(id=>{$(id).value="";});
+  });
+
+  // ── History clear button ──
+  $("history-clear").addEventListener("click",()=>{
+    historyLog=[];
+    localStorage.removeItem("claude-history");
+    renderHistory();
+  });
+
+  // ── Startup — immediate ──
+  dot.className="status-dot standby";stxt.textContent="STANDBY";
+  live.textContent="Wispr Flow \u2014 monitoring clipboard...";
+  orbState("standby",`Say "${nativeKeyword}"...`);
+  renderHistory();
+
+  // ═══════════════════════════════════════════════════════════════════
+  // FLOW PANEL — SVG connectors + nested skill thumbnails
+  // ═══════════════════════════════════════════════════════════════════
+  function initFlow(){
+    const svg=$("flow-svg");
+    const canvas=$("flow-canvas");
+    if(!svg||!canvas)return;
+
+    function ctr(id){
+      const el=$(id);if(!el)return{x:0,y:0};
+      return{x:el.offsetLeft+el.offsetWidth/2,y:el.offsetTop+el.offsetHeight/2};
+    }
+    function bot(id){const el=$(id);if(!el)return{x:0,y:0};return{x:el.offsetLeft+el.offsetWidth/2,y:el.offsetTop+el.offsetHeight};}
+    function top_(id){const el=$(id);if(!el)return{x:0,y:0};return{x:el.offsetLeft+el.offsetWidth/2,y:el.offsetTop};}
+    function lft(id){const el=$(id);if(!el)return{x:0,y:0};return{x:el.offsetLeft,y:el.offsetTop+el.offsetHeight/2};}
+    function rgt(id){const el=$(id);if(!el)return{x:0,y:0};return{x:el.offsetLeft+el.offsetWidth,y:el.offsetTop+el.offsetHeight/2};}
+
+    function arrow(x1,y1,x2,y2,curved){
+      const ns="http://www.w3.org/2000/svg";
+      if(curved){
+        const p=document.createElementNS(ns,"path");
+        const my=(y1+y2)/2;
+        p.setAttribute("d",`M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`);
+        svg.appendChild(p);
+      }else{
+        const l=document.createElementNS(ns,"line");
+        l.setAttribute("x1",x1);l.setAttribute("y1",y1);l.setAttribute("x2",x2);l.setAttribute("y2",y2);
+        svg.appendChild(l);
+      }
+      const a=Math.atan2(y2-y1,x2-x1),sz=7;
+      const pg=document.createElementNS(ns,"polygon");
+      pg.setAttribute("points",[
+        `${x2},${y2}`,
+        `${x2-sz*Math.cos(a-0.4)},${y2-sz*Math.sin(a-0.4)}`,
+        `${x2-sz*Math.cos(a+0.4)},${y2-sz*Math.sin(a+0.4)}`
+      ].join(" "));
+      svg.appendChild(pg);
+    }
+
+    function label(x,y,text){
+      const d=document.createElement("div");d.className="flow-label";
+      d.style.left=x+"px";d.style.top=y+"px";d.textContent=text;
+      canvas.appendChild(d);
+    }
+
+    // LISTENER -> START
+    let a=bot("fn-listener"),b=top_("fn-start");arrow(a.x,a.y,b.x,b.y);
+    label(a.x+6,a.y+12,"IPC wake event");
+
+    // START -> STANDBY (direct — no mic permission gate in Electron)
+    a=bot("fn-start");b=top_("fn-standby");arrow(a.x,a.y,b.x,b.y);
+
+    // STANDBY -> WAKE
+    a=bot("fn-standby");b=top_("fn-wake");arrow(a.x,a.y,b.x,b.y);
+    label(a.x+6,a.y+16,'"Claude" detected');
+
+    // WAKE -> 5 branches
+    const branches=["fn-greet","fn-enable","fn-create","fn-disable","fn-open"];
+    const blabels=["No command","enable + name","create skill","disable + name","open + name"];
+    a=bot("fn-wake");
+    branches.forEach((id,i)=>{
+      b=top_(id);arrow(a.x,a.y,b.x,b.y,true);
+      label(b.x-30,b.y-16,blabels[i]);
+    });
+
+    // WAKE -> MATCH
+    b=top_("fn-match");
+    arrow(a.x,a.y+2,b.x,b.y,true);
+    label(b.x+6,b.y-16,"general cmd");
+
+    // MATCH -> INVOKE (yes)
+    a=rgt("fn-match");b=top_("fn-invoke");arrow(a.x,a.y,b.x,b.y,true);
+    label(a.x+6,a.y-10,"Yes");
+
+    // MATCH -> AUTO (no)
+    a=lft("fn-match");b=top_("fn-auto");arrow(a.x,a.y,b.x,b.y,true);
+    label(a.x-50,a.y-10,"No match");
+
+    // AUTO -> AUTO_ENABLE (yes)
+    a=bot("fn-auto");b=top_("fn-autoenable");arrow(a.x,a.y,b.x,b.y);
+    label(a.x+6,a.y+6,"Yes");
+
+    // AUTO -> FALLBACK (no)
+    a=lft("fn-auto");b=top_("fn-fallback");arrow(a.x,a.y,b.x,b.y,true);
+    label(a.x-24,a.y-12,"No");
+
+    // AUTO_ENABLE -> INVOKE
+    a=rgt("fn-autoenable");b=lft("fn-invoke");arrow(a.x,a.y,b.x,b.y);
+
+    // INVOKE -> return
+    a=bot("fn-invoke");b=top_("fn-return");arrow(a.x,a.y,b.x,b.y);
+
+    // OPEN -> INVOKE
+    a=bot("fn-open");b=rgt("fn-invoke");arrow(a.x,a.y,b.x,b.y,true);
+
+    renderFlowThumbs();
+  }
+
+  function renderFlowThumbs(){
+    const containers={"ft-store":SKILLS,"ft-enable":SKILLS.slice(0,6),"ft-invoke":SKILLS.slice(0,6)};
+    for(const[id,skills]of Object.entries(containers)){
+      const el=$(id);if(!el)continue;el.innerHTML="";
+      skills.forEach(s=>{
+        const t=document.createElement("div");
+        t.className="fn-thumb"+(enabled.has(s.id)?" enabled-thumb":"");
+        t.textContent=s.icon;t.dataset.tip=s.name;
+        t.addEventListener("click",()=>{
+          if(!enabled.has(s.id)){enableSkillByName(s.name);renderFlowThumbs();}
+          else invokeSkill(s,"");
+        });
+        el.appendChild(t);
+      });
+    }
+    const catEl=$("ft-cats");
+    if(catEl){
+      catEl.innerHTML="";
+      [...new Set(SKILLS.map(s=>s.cat))].forEach(c=>{
+        const sp=document.createElement("span");
+        sp.style.cssText="padding:3px 8px;border-radius:10px;font-size:.68rem;background:var(--bg3);color:var(--accent3)";
+        sp.textContent=c;catEl.appendChild(sp);
+      });
+    }
+  }
+
+  function flowHighlight(nodeId){
+    document.querySelectorAll(".fn").forEach(n=>n.classList.remove("fn-live"));
+    const el=$(nodeId);if(el)el.classList.add("fn-live");
+  }
+
+  new MutationObserver(()=>{
+    const cls=dot.className;
+    if(cls.includes("wake"))flowHighlight("fn-wake");
+    else if(cls.includes("standby"))flowHighlight("fn-standby");
+    else if(cls.includes("listening"))flowHighlight("fn-standby");
+  }).observe(dot,{attributes:true,attributeFilter:["class"]});
+
+  setTimeout(()=>{initFlow();flowHighlight("fn-standby")},100);
+  setInterval(renderFlowThumbs,3000);
+
+  return{speak,enableSkillByName,toggleSkill};
+})();
+</script>
+</body>
+</html>

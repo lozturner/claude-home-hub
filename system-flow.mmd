@@ -1,0 +1,71 @@
+%%{init: {'theme': 'dark', 'themeVariables': {'primaryColor': '#7c3aed', 'primaryTextColor': '#e5e7eb', 'primaryBorderColor': '#a78bfa', 'lineColor': '#7c3aed', 'secondaryColor': '#1a1a35', 'tertiaryColor': '#22224a'}}}%%
+flowchart TD
+    WISPR["Wispr Flow<br/><i>Hands Free / Keep Listening mode</i><br/>Speech-to-Text on device"]
+    CLIP["Clipboard Monitor<br/><i>Electron main.js polls every 400ms</i><br/>Reads clipboard.readText()"]
+    REGEX{"Regex Wake Word<br/>Match?"}
+    CLAUDE_WAKE["CLAUDE Detected<br/><i>CLAUDE_RE matches text</i><br/>Extract command after wake word"]
+    MAURICE_WAKE["MAURICE Detected<br/><i>MAURICE_RE matches text</i><br/>Admin recovery — focus window"]
+    CONFIRM["Confirmation Banner<br/><i>Human-in-the-loop</i><br/>Shows raw text + extracted command<br/>15s auto-dismiss"]
+    DECIDE{"User Decision"}
+    CONFIRM_YES["Confirmed<br/>Execute command"]
+    CONFIRM_EDIT["Edit<br/>User modifies command"]
+    CONFIRM_NO["Dismissed<br/>Ignore and return to standby"]
+    ROUTE["Command Router<br/><i>routeCommand(cmd)</i>"]
+    ENABLE["Enable Skill<br/><i>'enable timer'</i>"]
+    DISABLE["Disable Skill<br/><i>'disable timer'</i>"]
+    OPEN["Open Skill<br/><i>'open calculator'</i><br/>Auto-enable + invoke"]
+    CREATE["Create Skill<br/><i>'create skill called X'</i><br/>Opens builder form"]
+    MATCH{"Match Enabled<br/>Skill Triggers?"}
+    AUTO{"Match ANY<br/>Skill?"}
+    INVOKE["Invoke Skill<br/><i>Run handler, TTS response</i><br/>Update history + command count"]
+    AUTO_ENABLE["Auto-Enable<br/><i>Enable + invoke in one step</i>"]
+    FALLBACK["Fallback<br/><i>Suggest Skill Store</i>"]
+    STANDBY["STANDBY<br/><i>Clipboard monitor continues polling</i><br/>All paths return here"]
+    GREET["Greet<br/><i>First wake: full intro</i><br/><i>Next: 'I'm here, Missy'</i>"]
+
+    WISPR -->|"Transcribed text placed on clipboard"| CLIP
+    CLIP --> REGEX
+    REGEX -->|"No match"| STANDBY
+    REGEX -->|"Claude/Cloud/Cord/etc."| CLAUDE_WAKE
+    REGEX -->|"Maurice/Morris/etc."| MAURICE_WAKE
+    MAURICE_WAKE -->|"Window focus + chime"| STANDBY
+    CLAUDE_WAKE --> CONFIRM
+    CONFIRM --> DECIDE
+    DECIDE -->|"Confirm"| CONFIRM_YES
+    DECIDE -->|"Edit"| CONFIRM_EDIT
+    DECIDE -->|"Dismiss / Timeout"| CONFIRM_NO
+    CONFIRM_YES --> ROUTE
+    CONFIRM_EDIT --> ROUTE
+    CONFIRM_NO --> STANDBY
+    ROUTE -->|"No command"| GREET
+    ROUTE -->|"enable + name"| ENABLE
+    ROUTE -->|"disable + name"| DISABLE
+    ROUTE -->|"open + name"| OPEN
+    ROUTE -->|"create skill"| CREATE
+    ROUTE -->|"general command"| MATCH
+    MATCH -->|"Yes"| INVOKE
+    MATCH -->|"No"| AUTO
+    AUTO -->|"Yes"| AUTO_ENABLE
+    AUTO -->|"No"| FALLBACK
+    AUTO_ENABLE --> INVOKE
+    OPEN --> INVOKE
+    ENABLE --> STANDBY
+    DISABLE --> STANDBY
+    CREATE --> STANDBY
+    INVOKE --> STANDBY
+    FALLBACK --> STANDBY
+    GREET --> STANDBY
+
+    style WISPR fill:#10b981,stroke:#34d399,color:#fff
+    style CLIP fill:#1a1a35,stroke:#7c3aed,color:#e5e7eb
+    style REGEX fill:#22224a,stroke:#a78bfa,color:#e5e7eb
+    style CLAUDE_WAKE fill:#10b981,stroke:#34d399,color:#fff
+    style MAURICE_WAKE fill:#f59e0b,stroke:#fbbf24,color:#000
+    style CONFIRM fill:#3b82f6,stroke:#60a5fa,color:#fff
+    style DECIDE fill:#22224a,stroke:#a78bfa,color:#e5e7eb
+    style CONFIRM_YES fill:#10b981,stroke:#34d399,color:#fff
+    style CONFIRM_EDIT fill:#7c3aed,stroke:#a78bfa,color:#fff
+    style CONFIRM_NO fill:#ef4444,stroke:#f87171,color:#fff
+    style INVOKE fill:#10b981,stroke:#34d399,color:#fff
+    style STANDBY fill:#7c3aed,stroke:#a78bfa,color:#fff
+    style ROUTE fill:#1a1a35,stroke:#7c3aed,color:#e5e7eb

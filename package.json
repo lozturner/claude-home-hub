@@ -1,0 +1,13 @@
+{
+  "name": "claude-home-hub",
+  "version": "3.0.0",
+  "description": "Voice-activated home hub — Windows System.Speech, 100% local, no API keys",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "electron": "^33.0.0"
+  }
+}
